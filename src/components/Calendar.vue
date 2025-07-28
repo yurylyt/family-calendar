@@ -68,12 +68,11 @@ const weekdays = computed(() => {
 })
 
 
-const downloadPDF = async () => {
+const captureCalendarCanvas = async () => {
   const container = document.getElementById('calendar-container');
-  if (!container) return;
+  if (!container) return null;
 
-
-  const canvas = await html2canvas(container, {
+  return await html2canvas(container, {
     scale: 2,
     useCORS: true,
     logging: false,
@@ -100,17 +99,61 @@ const downloadPDF = async () => {
       element.style.left = '0';
     }
   });
+};
 
-  const pdf = new jsPDF({
+const createPDF = () => {
+  return new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
     format: 'a3'
   });
+};
 
+const addCanvasToPDF = (pdf: jsPDF, canvas: HTMLCanvasElement, addNewPage = false) => {
+  if (addNewPage) {
+    pdf.addPage();
+  }
   const imgData = canvas.toDataURL('image/jpeg', 1.0);
   pdf.addImage(imgData, 'JPEG', 0, 0, 420, 297); // A3 dimensions in mm
+};
 
+const downloadPDF = async () => {
+  const canvas = await captureCalendarCanvas();
+  if (!canvas) return;
+
+  const pdf = createPDF();
+  addCanvasToPDF(pdf, canvas);
   pdf.save(`calendar_${monthName.value}_${currentDate.value.year}.pdf`);
+};
+
+const downloadYearPDF = async () => {
+  const originalDate = currentDate.value;
+  const year = currentDate.value.year;
+  
+  const pdf = createPDF();
+  let isFirstPage = true;
+
+  for (let month = 1; month <= 12; month++) {
+    // Set the current date to the month we want to capture
+    const newDate = DateTime.fromObject({ year, month, day: 1 });
+    if (newDate.isValid) {
+      currentDate.value = newDate;
+    }
+    
+    // Wait for Vue to update the DOM
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    const canvas = await captureCalendarCanvas();
+    if (!canvas) continue;
+
+    addCanvasToPDF(pdf, canvas, !isFirstPage);
+    isFirstPage = false;
+  }
+
+  // Restore the original date
+  currentDate.value = originalDate;
+
+  pdf.save(`calendar_year_${year}.pdf`);
 };
 
 const count = ref(3)
@@ -140,7 +183,8 @@ const localeOptions = [
         <label>Initials:</label>
         <InputText type="text" class="input w-[4rem]" v-for="(_, index) in initials" v-model="initials[index]"/>
       </div>
-      <Button @click="downloadPDF">Download PDF</Button>
+      <Button @click="downloadPDF">Download Month PDF</Button>
+      <Button @click="downloadYearPDF" severity="contrast">Download Year PDF</Button>
     </div>
     <div class="relative h-[290mm] w-[420mm]" id="calendar-container" style="zoom: 0.8">
       <div class="flex justify-between items-center p-2 h-16 w-full">
