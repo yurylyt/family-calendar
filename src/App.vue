@@ -1,7 +1,25 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { DateTime } from 'luxon'
 import MonthPage from './components/MonthPage.vue'
-import { YEAR } from './constants'
+import { EXTRA_DATES, HOLIDAY_DATES, OUR_DATES, RELATIVE_DATES, YEAR } from './constants'
+import { eventsFor, parseLines, type EventKind } from './events'
+
+function storedText(key: string, initial: string) {
+  const text = ref(localStorage.getItem(key) ?? initial)
+  watch(text, value => localStorage.setItem(key, value))
+  return text
+}
+
+const fields = ([
+  ['holiday', 'Свята', HOLIDAY_DATES],
+  ['ours', 'Наші', OUR_DATES],
+  ['relative', 'Родичі', RELATIVE_DATES],
+  ['extra', 'Додаткові', EXTRA_DATES],
+] as [EventKind, string, string][]).map(([kind, title, initial]) => ({ kind, title, text: storedText(`dates-${kind}`, initial) }))
+
+const parsed = computed(() => fields.map(field => parseLines(field.text.value, field.kind)))
+const events = computed(() => eventsFor(YEAR, parsed.value.flatMap(p => p.entries)))
 
 const months = Array.from({ length: 12 }, (_, i) => DateTime.local(YEAR, i + 1, 1))
 const print = () => window.print()
@@ -9,19 +27,56 @@ const print = () => window.print()
 
 <template>
   <div class="toolbar">
-    <button class="print-button" @click="print">Print / Save as PDF</button>
+    <div class="fields">
+      <label v-for="(field, f) in fields" :key="field.kind" class="field">
+        <span class="caption">{{ field.title }}</span>
+        <textarea v-model="field.text.value" rows="12" spellcheck="false"></textarea>
+        <span v-for="(line, i) in parsed[f].invalid" :key="i" class="invalid">Не розпізнано: {{ line }}</span>
+      </label>
+    </div>
+    <div class="footer">
+      <p>
+        Один рядок — одна дата: <code>дд.мм підпис</code>. З роком (<code>дд.мм.рррр підпис</code>) у календарі
+        буде число років. Рухомі свята — датою {{ YEAR }} року.
+      </p>
+      <button class="print-button" @click="print">Друк / PDF</button>
+    </div>
   </div>
-  <MonthPage v-for="month in months" :key="month.month" :month="month" />
+  <MonthPage v-for="month in months" :key="month.month" :month="month" :events="events" />
 </template>
 
 <style scoped>
 @reference "tailwindcss";
 
 .toolbar {
-  @apply flex justify-center p-8 print:hidden;
+  @apply flex flex-col gap-4 mx-auto my-8 p-6 bg-white rounded-lg shadow-sm max-w-[1270px] print:hidden;
+}
+
+.fields {
+  @apply grid grid-cols-4 gap-4;
+}
+
+.field {
+  @apply flex flex-col gap-2;
+}
+
+.caption {
+  @apply font-bold;
+}
+
+textarea {
+  @apply p-3 border border-neutral-300 rounded-md font-mono text-sm resize-y;
+}
+
+.invalid {
+  @apply text-sm text-red-700;
+}
+
+.footer {
+  @apply flex items-center justify-between gap-6 text-sm text-neutral-600;
 }
 
 .print-button {
-  @apply px-4 py-2 rounded-md bg-black text-white cursor-pointer;
+  @apply shrink-0 px-4 py-2 rounded-md bg-black text-white cursor-pointer;
 }
 </style>

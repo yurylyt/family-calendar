@@ -2,20 +2,34 @@
 import { computed } from 'vue'
 import { DateTime } from 'luxon'
 import { FAMILY, LOCALE } from '../constants'
+import type { CalendarEvent } from '../events'
 
-const props = defineProps<{ month: DateTime }>()
+const props = defineProps<{ month: DateTime; events: Map<string, CalendarEvent[]> }>()
 
-const title = computed(() => props.month.setLocale(LOCALE).toFormat('LLLL yyyy'))
+interface Day {
+  number: number
+  red: boolean
+  ours: boolean
+  events: CalendarEvent[]
+}
+
+const monthName = computed(() => props.month.setLocale(LOCALE).toFormat('LLLL'))
 
 // 2021-01-04 is a Monday.
 const weekdays = Array.from({ length: 7 }, (_, i) =>
   DateTime.local(2021, 1, 4 + i).setLocale(LOCALE).toFormat('ccc'))
 
 const weeks = computed(() => {
-  const days: (number | null)[] = [
-    ...Array(props.month.weekday - 1).fill(null),
-    ...Array.from({ length: props.month.daysInMonth! }, (_, i) => i + 1),
-  ]
+  const days: (Day | null)[] = Array(props.month.weekday - 1).fill(null)
+  for (let date = props.month; date.hasSame(props.month, 'month'); date = date.plus({ days: 1 })) {
+    const dayEvents = props.events.get(date.toISODate()!) ?? []
+    days.push({
+      number: date.day,
+      red: date.weekday === 7 || dayEvents.some(e => e.kind === 'holiday'),
+      ours: dayEvents.some(e => e.kind === 'ours'),
+      events: dayEvents,
+    })
+  }
   while (days.length % 7) days.push(null)
   return Array.from({ length: days.length / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7))
 })
@@ -23,33 +37,42 @@ const weeks = computed(() => {
 
 <template>
   <section class="page">
-    <h2 class="title">{{ title }}</h2>
-    <div class="row">
-      <div></div>
-      <div class="weekday" v-for="weekday in weekdays" :key="weekday">{{ weekday }}</div>
+    <h2 class="title">{{ monthName }} <span class="year">{{ month.year }}</span></h2>
+    <div class="row weekdays">
+      <div class="names"></div>
+      <div v-for="(weekday, i) in weekdays" :key="weekday" class="weekday" :class="{ red: i === 6 }">
+        {{ weekday }}
+      </div>
     </div>
-    <div class="row weeks">
-      <template v-for="(week, w) in weeks" :key="w">
-        <div class="day">
-          <div class="day-part name" v-for="name in FAMILY" :key="name">{{ name }}</div>
+    <div class="weeks">
+      <div v-for="(week, w) in weeks" :key="w" class="row week">
+        <div class="names">
+          <div v-for="name in FAMILY" :key="name" class="line">{{ name }}</div>
         </div>
-        <div v-for="(day, d) in week" :key="d" class="day" :class="{ 'disabled-day': !day }">
-          <div class="day-part" v-for="name in FAMILY" :key="name"></div>
-          <div class="date">{{ day }}</div>
+        <div v-for="(day, d) in week" :key="d" class="day">
+          <div v-for="name in FAMILY" :key="name" class="line"></div>
+          <template v-if="day">
+            <div v-if="day.events.length" class="labels">
+              <div v-for="event in day.events" :key="event.label" :class="event.kind">{{ event.label }}</div>
+            </div>
+            <div class="date" :class="{ red: day.red, ring: day.ours }">{{ day.number }}</div>
+          </template>
         </div>
-      </template>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
-@reference "tailwindcss";
-
 .page {
-  @apply flex flex-col bg-white;
   width: 420mm;
   height: 297mm;
-  padding: 10mm;
+  box-sizing: border-box;
+  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  color: #111;
   overflow: hidden;
 }
 
@@ -59,48 +82,152 @@ const weeks = computed(() => {
 
 @media screen {
   .page {
-    @apply mx-auto mb-12 shadow-lg;
+    margin: 0 auto 48px;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
     zoom: 0.8;
   }
 }
 
+.red {
+  color: #c62828;
+}
+
 .title {
-  @apply text-4xl text-center capitalize pb-4;
+  margin: 0 0 10px;
+  font-size: 58px;
+  line-height: 76px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.year {
+  margin-left: 6px;
+  font-weight: 300;
+  color: #9a9a9a;
 }
 
 .row {
-  @apply grid [grid-template-columns:5rem_repeat(7,1fr)];
+  display: flex;
 }
 
-.weeks {
-  @apply grow border-b-4 [grid-auto-rows:1fr];
+.names {
+  width: 80px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.weekdays {
+  height: 56px;
+  align-items: flex-end;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+  font-size: 36px;
+  line-height: 1;
+  font-weight: 400;
 }
 
 .weekday {
-  @apply text-center py-2 text-4xl capitalize;
+  flex: 1 1 0;
+  padding-right: 10px;
+  text-align: right;
+  text-transform: capitalize;
+}
+
+.weekday:not(.red) {
+  color: #222;
+}
+
+.weeks {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 2px solid #111;
+}
+
+.week {
+  flex: 1 1 0;
+  min-height: 0;
+  border-bottom: 2px solid #111;
+}
+
+.line {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+}
+
+.line + .line {
+  border-top: 1px dotted #ccc;
+}
+
+.names .line {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #767676;
 }
 
 .day {
-  @apply relative text-center border-r-3 border-t-3 flex flex-col;
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #d4d4d4;
 }
 
-.disabled-day {
-  @apply border-r-gray-400;
+.labels {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  max-width: 180px;
+  text-align: right;
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #111;
 }
 
-.day-part {
-  @apply flex-1 border-b border-dotted items-center justify-center flex;
+.labels .holiday,
+.labels .ours {
+  color: #c62828;
 }
 
-.day-part:last-child {
-  @apply border-transparent;
+.labels .extra {
+  font-weight: 400;
+  color: #767676;
 }
 
 .date {
-  @apply absolute bottom-0 right-0 pr-2 text-4xl;
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-size: 32px;
+  line-height: 1;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
 }
 
-.name {
-  @apply text-xl font-bold;
+.date.red {
+  font-weight: 500;
+}
+
+.date.ring {
+  right: 4px;
+  bottom: 3px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  border: 2px solid #c62828;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 600;
+  color: #c62828;
 }
 </style>
