@@ -18,6 +18,8 @@ const fields = ([
   ['extra', 'Додаткові', EXTRA_DATES],
 ] as [EventKind, string, string][]).map(([kind, title, initial]) => ({ kind, title, text: storedText(`dates-${kind}`, initial) }))
 
+const labelSize = storedText('label-size', '18')
+
 const parsed = computed(() => fields.map(field => parseLines(field.text.value, field.kind)))
 const events = computed(() => eventsFor(YEAR, parsed.value.flatMap(p => p.entries)))
 
@@ -39,10 +41,17 @@ const print = () => window.print()
         Один рядок — одна дата: <code>дд.мм підпис</code>. З роком (<code>дд.мм.рррр підпис</code>) у календарі
         буде число років. Рухомі свята — датою {{ YEAR }} року.
       </p>
+      <label class="size">
+        Розмір підписів
+        <input v-model="labelSize" type="range" min="10" max="24" step="1">
+        <span class="size-value">{{ labelSize }} px</span>
+      </label>
       <button class="print-button" @click="print">Друк / PDF</button>
     </div>
   </div>
-  <MonthPage v-for="month in months" :key="month.month" :month="month" :events="events" />
+  <div :style="{ '--label-size': `${labelSize}px` }">
+    <MonthPage v-for="month in months" :key="month.month" :month="month" :events="events" />
+  </div>
 </template>
 
 <style scoped>
@@ -74,6 +83,14 @@ textarea {
 
 .footer {
   @apply flex items-center justify-between gap-6 text-sm text-neutral-600;
+}
+
+.size {
+  @apply flex items-center gap-2 shrink-0 font-bold text-neutral-800;
+}
+
+.size-value {
+  @apply w-12 font-normal tabular-nums;
 }
 
 .print-button {

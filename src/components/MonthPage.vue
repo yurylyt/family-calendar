@@ -181,12 +181,12 @@ const weeks = computed(() => {
 
 .labels {
   position: absolute;
-  top: 6px;
+  top: 3px;
   right: 8px;
-  max-width: 180px;
+  left: 8px;
   text-align: right;
-  font-size: 18px;
-  line-height: 1.3;
+  font-size: var(--label-size, 18px);
+  line-height: 1.1;
   font-weight: 700;
   color: #111;
 }
