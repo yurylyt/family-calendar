@@ -55,7 +55,13 @@ const weeks = computed(() => {
             <div v-if="day.events.length" class="labels">
               <div v-for="event in day.events" :key="event.label" :class="event.kind">{{ event.label }}</div>
             </div>
-            <div class="date" :class="{ red: day.red, ring: day.ours }">{{ day.number }}</div>
+            <div class="date" :class="{ red: day.red, ours: day.ours }">
+              {{ day.number }}
+              <!-- An open oval that looks drawn with a pen: its ends miss each other. -->
+              <svg v-if="day.ours" class="pen" viewBox="0 0 120 90" preserveAspectRatio="none">
+                <path d="M80 18C56 8 12 15 8 45C5 73 38 86 68 83C98 80 117 62 113 40C109 18 88 5 56 7" />
+              </svg>
+            </div>
           </template>
         </div>
       </div>
@@ -68,7 +74,7 @@ const weeks = computed(() => {
   width: 420mm;
   height: 297mm;
   box-sizing: border-box;
-  padding: 48px;
+  padding: 48px 48px 20px;
   display: flex;
   flex-direction: column;
   background: #fff;
@@ -159,7 +165,7 @@ const weeks = computed(() => {
 }
 
 .line + .line {
-  border-top: 1px dotted #ccc;
+  border-top: 2px solid #ccc;
 }
 
 .names .line {
@@ -174,7 +180,19 @@ const weeks = computed(() => {
   position: relative;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid #d4d4d4;
+}
+
+/* A 1.5px border is rounded down to 1px, so the vertical line is a scaled 2px strip. */
+.day::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: #111;
+  transform: scaleX(0.75);
+  transform-origin: left;
 }
 
 .labels {
@@ -203,29 +221,33 @@ const weeks = computed(() => {
   position: absolute;
   right: 10px;
   bottom: 6px;
-  font-size: 32px;
+  font-size: 36px;
   line-height: 1;
-  font-weight: 300;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.date.red {
-  font-weight: 500;
+.date.ours {
+  right: 22px;
+  bottom: 8px;
+  color: #c62828;
 }
 
-.date.ring {
-  right: 4px;
-  bottom: 3px;
-  width: 44px;
-  height: 44px;
-  box-sizing: border-box;
-  border: 2px solid #c62828;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  font-weight: 600;
-  color: #c62828;
+.pen {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 50px;
+  overflow: visible;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+}
+
+.pen path {
+  vector-effect: non-scaling-stroke;
 }
 </style>
