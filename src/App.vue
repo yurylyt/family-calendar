@@ -18,7 +18,7 @@ const fields = ([
   ['extra', 'Додаткові', EXTRA_DATES],
 ] as [EventKind, string, string][]).map(([kind, title, initial]) => ({ kind, title, text: storedText(`dates-${kind}`, initial) }))
 
-const labelSize = storedText('label-size', '18')
+const labelSize = storedText('label-size', '22')
 
 const parsed = computed(() => fields.map(field => parseLines(field.text.value, field.kind)))
 const events = computed(() => eventsFor(YEAR, parsed.value.flatMap(p => p.entries)))
