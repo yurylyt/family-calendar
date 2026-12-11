@@ -111,7 +111,7 @@ const weeks = computed(() => {
 }
 
 .names {
-  width: 80px;
+  width: 28px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -163,10 +163,8 @@ const weeks = computed(() => {
 }
 
 .names .line {
-  font-size: 11px;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: #767676;
 }
 
@@ -185,7 +183,7 @@ const weeks = computed(() => {
   right: 8px;
   left: 8px;
   text-align: right;
-  font-size: var(--label-size, 18px);
+  font-size: var(--label-size, 22px);
   line-height: 1.1;
   font-weight: 700;
   color: #111;
